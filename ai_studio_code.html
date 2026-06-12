@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任弘扬 | 影视与动态设计</title>
+    <!-- 引入两款顶级字体：现代几何体 Inter + 优雅衬线体 Playfair Display -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&family=Playfair+Display:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg: #030305; /* 极其纯净深邃的午夜黑 */
+            --text: #f5f5f7;
+            --muted: #888888;
+            --accent: #ffffff;
+            --grid-gap: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            cursor: none; 
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* --- 1. 环境光晕 (保留极其微弱的空间纵深感) --- */
+        .ambient-glow {
+            position: fixed; top: -20%; left: -10%; width: 50vw; height: 50vw;
+            background: radial-gradient(circle, rgba(60, 70, 120, 0.12) 0%, rgba(0,0,0,0) 70%);
+            pointer-events: none; z-index: -1; filter: blur(60px);
+        }
+
+        /* --- 2. 自定义高级光标 --- */
+        .cursor {
+            position: fixed; top: 0; left: 0; width: 10px; height: 10px;
+            background-color: var(--accent); border-radius: 50%;
+            pointer-events: none; z-index: 9999;
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s, background-color 0.3s, border-radius 0.3s;
+            mix-blend-mode: difference; display: flex; justify-content: center; align-items: center;
+        }
+        .cursor.hover-play {
+            width: 80px; height: 80px; background-color: rgba(255,255,255,0.1);
+            backdrop-filter: blur(5px); mix-blend-mode: normal;
+        }
+        .cursor::after {
+            content: 'PLAY'; font-size: 11px; font-weight: 700; letter-spacing: 2px;
+            opacity: 0; transition: opacity 0.3s; color: white;
+        }
+        .cursor.hover-play::after { opacity: 1; }
+        .cursor.hover-close { width: 60px; height: 60px; background-color: rgba(255,255,255,0.9); mix-blend-mode: difference; }
+        .cursor.hover-close::after { content: 'CLOSE'; color: black; opacity: 1; }
+
+        body.modal-open { cursor: auto; }
+        body.modal-open .cursor { display: none; }
+
+        /* --- 3. 导航与排版 --- */
+        nav {
+            position: fixed; top: 0; width: 100%; padding: 40px 5vw;
+            display: flex; justify-content: space-between; align-items: center;
+            z-index: 100; mix-blend-mode: difference;
+        }
+        .logo { font-weight: 600; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; }
+        
+        .header-section { 
+            padding: 22vh 5vw 10vh 5vw; 
+            display: flex; flex-direction: column; gap: 60px; 
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .intro h1 { 
+            font-size: 6vw; font-weight: 500; line-height: 1; 
+            letter-spacing: -0.03em; max-width: 90%; 
+        }
+        .italic-serif { 
+            font-family: 'Playfair Display', serif; font-style: italic; 
+            font-weight: 500; color: #a0a0a5; padding-right: 1vw;
+        }
+
+        .filters { display: flex; gap: 40px; flex-wrap: wrap; }
+        .filter-btn { 
+            background: none; border: none; color: var(--muted); 
+            font-size: 14px; font-weight: 500; text-transform: uppercase; 
+            letter-spacing: 2px; transition: color 0.3s; position: relative; 
+        }
+        .filter-btn.active, .filter-btn:hover { color: var(--accent); }
+        .filter-btn.active::after { 
+            content: ''; position: absolute; left: 0; bottom: -10px; 
+            width: 100%; height: 2px; background-color: var(--accent); 
+        }
+
+        /* --- 4. 空间感作品画廊 --- */
+        .gallery { padding: 60px 5vw 150px 5vw; display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--grid-gap); }
+        .work-card {
+            position: relative; overflow: hidden; aspect-ratio: 16/9; /* 默认 16:9 比例 */
+            background-color: #08080a; cursor: none; border-radius: 2px;
+        }
+        .work-card.featured { grid-column: span 2; aspect-ratio: 21/9; }
+        
+        /* 新增：1:1 正方形比例支持 */
+        .work-card.square { aspect-ratio: 1/1; }
+
+        .work-card img, .work-card video { 
+            width: 100%; height: 100%; object-fit: cover; 
+            transition: transform 1.2s cubic-bezier(0.19, 1, 0.22, 1); pointer-events: none;
+            opacity: 0.85; 
+        }
+        
+        .work-card::after { 
+            content: ''; position: absolute; inset:0; 
+            background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 60%); 
+            z-index: 1; opacity: 0.6; transition: opacity 0.5s; 
+        }
+        .work-card:hover::after { opacity: 1; }
+        .work-card:hover img, .work-card:hover video { transform: scale(1.05); opacity: 1; }
+
+        .work-info { position: absolute; bottom: 35px; left: 35px; z-index: 2; opacity: 0; transform: translateY(15px); transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1); }
+        .work-card:hover .work-info { opacity: 1; transform: translateY(0); }
+        .work-title { font-size: 28px; font-weight: 500; margin-bottom: 6px; letter-spacing: -0.01em;}
+        .work-category { font-size: 13px; color: #aaa; text-transform: uppercase; letter-spacing: 2px; font-weight: 300;}
+
+        /* --- 5. 巨型秩序化页脚 --- */
+        footer {
+            padding: 12vh 5vw;
+            background-color: #000000;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            position: relative;
+        }
+        .footer-title {
+            font-size: 8vw; font-weight: 700; line-height: 0.85;
+            letter-spacing: -0.04em; margin-bottom: 80px;
+            color: #ffffff;
+        }
+        .footer-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            border-top: 1px solid rgba(255,255,255,0.15); padding-top: 40px;
+        }
+        @media (max-width: 768px) { .footer-grid { grid-template-columns: 1fr; gap: 40px; } .intro h1 { font-size: 9vw; } .gallery { grid-template-columns: 1fr; } .work-card.featured { grid-column: span 1; aspect-ratio: 16/9; } }
+        
+        .footer-item { display: flex; flex-direction: column; gap: 10px; }
+        .footer-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; font-weight: 500;}
+        .footer-value { font-size: 18px; font-weight: 400; color: var(--text); text-decoration: none; transition: color 0.3s;}
+        .footer-value.name { font-size: 24px; font-weight: 500; font-family: 'Playfair Display', serif; font-style: italic; letter-spacing: 1px;}
+        .footer-value a { color: var(--text); text-decoration: none; position: relative; }
+        .footer-value a:hover { color: #fff; }
+
+        /* --- 6. 沉浸式本地播放器 --- */
+        .video-modal {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            pointer-events: none;
+        }
+        .modal-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.98); backdrop-filter: blur(20px); opacity: 0; }
+        .modal-content { position: relative; z-index: 2; width: 85vw; max-width: 1400px; opacity: 0; transform: scale(0.95); }
+        video#main-player { width: 100%; max-height: 85vh; background: #000; outline: none; border: none; box-shadow: 0 40px 100px rgba(0,0,0,0.9); border-radius: 4px; }
+        
+        .modal-meta { margin-top: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
+        .modal-title { font-size: 32px; font-weight: 500; letter-spacing: -0.02em; }
+        .modal-desc { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px;}
+
+        .close-btn {
+            position: absolute; top: 40px; right: 5vw; z-index: 3; background: none; border: none; color: white;
+            font-size: 13px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; opacity: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 保留了极暗的环境光晕，去除了噪点层 -->
+    <div class="ambient-glow"></div>
+
+    <!-- 自定义鼠标 -->
+    <div class="cursor"></div>
+
+    <nav>
+        <div class="logo">REN HONGYANG.</div> 
+    </nav>
+
+    <main id="smooth-wrapper">
+        <div id="smooth-content">
+            
+            <section class="header-section">
+                <div class="intro">
+                    <h1 class="hero-title">
+                        Crafting <span class="italic-serif">Cinematic</span> Motion <br>
+                        & Visual Experiences.
+                    </h1>
+                </div>
+                
+                <!-- 新增了 "Ae动效" 和 "剪辑" 分类过滤按钮 -->
+                <div class="filters">
+                    <button class="filter-btn active" data-filter="all">All Works</button>
+                </div>
+            </section>
+
+            <section class="gallery">
+                
+                <!-- ＝＝＝＝＝＝ 你原有的 3 个作品 (保持不动) ＝＝＝＝＝＝ -->
+                <div class="work-card featured" data-category="motion" 
+                     data-video="./2025新媒体招新.mp4" 
+                     data-title="2025新媒体招新" 
+                     data-desc="Motion & Editing / 2026">
+                    <img src="2025新媒体招新_00-10s06.jpg" alt="JJK Cover">
+                    <div class="work-info">
+                        <div class="work-title">2025新媒体招新</div>
+                        <div class="work-category">Motion Edit</div>
+                    </div>
+                </div>
+
+                <div class="work-card" data-category="commercial" 
+                     data-video="./2025混剪.mp4" 
+                     data-title="2025混剪" 
+                     data-desc="Commercial / 2025">
+                    <img src="2025混剪_01-34s10.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">2025混剪</div>
+                        <div class="work-category">Commercial</div>
+                    </div>
+                </div>
+                
+                <div class="work-card" data-category="motion" 
+                     data-video="./运动会.mp4" 
+                     data-title="F1运动会" 
+                     data-desc="3D Motion / Personal">
+                    <img src="运动会_00-10s26.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">F1运动会</div>
+                        <div class="work-category">3D Motion</div>
+                    </div>
+                </div>
+
+
+ <!-- ＝＝＝＝＝＝ 新增：3个 剪辑作品 (16:9 比例) ＝＝＝＝＝＝ -->
+
+                <div class="work-card" data-category="editing" data-video="./云猫电竞.mp4" data-title="云猫电竞" data-desc="Editing / 16:9">
+                    <img src="云猫电竞_00-56s26.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">云猫电竞</div><div class="work-category">Editing</div>
+                    </div>
+                </div>
+
+                <div class="work-card" data-category="editing" data-video="./剧本大赛.mp4" data-title="山东省剧本大赛" data-desc="Editing / 16:9">
+                    <img src="剧本大赛_00-02s24.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">剧本大赛</div><div class="work-category">Editing</div>
+                    </div>
+                </div>
+
+                <div class="work-card" data-category="editing" data-video="./把子肉电商.mp4" data-title="把子肉电商" data-desc="Editing / 16:9">
+                    <img src="把子肉电商_00-39s68.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">把子肉电商</div><div class="work-category">Editing</div>
+                    </div>
+                </div>
+
+
+
+                <!-- ＝＝＝＝＝＝ 新增：3个 Ae动效作品 (16:9 比例) ＝＝＝＝＝＝ -->
+                
+                <div class="work-card" data-category="ae" data-video="./SEQ ALL 北京.mp4" data-title="SEQ ALL 北京" data-desc="Ae Motion / 16:9">
+                    <img src="SEQ_ALL_北京_00-06s36.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">SEQ ALL 北京</div><div class="work-category">Ae Motion</div>
+                    </div>
+                </div>
+
+                <div class="work-card" data-category="ae" data-video="./张守蒙廉政（AI短片）.mp4" data-title="张守蒙廉政（AI短片）" data-desc="Ae Motion / 16:9">
+                    <img src="廉政终版之最终版_00-07s92.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">张守蒙廉政（AI短片）</div><div class="work-category">Ae Motion</div>
+                    </div>
+                </div>
+
+                <div class="work-card" data-category="ae" data-video="./1月宣讲团.mp4" data-title="1月宣讲团" data-desc="Ae Motion / 16:9">
+                    <img src="1月宣讲团_03-19s46.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">1月宣讲团</div><div class="work-category">Ae Motion</div>
+                    </div>
+                </div>
+
+
+                <!-- ＝＝＝＝＝＝ 新增：3个 剪辑作品 (16:9 比例) ＝＝＝＝＝＝ -->
+
+                <div class="work-card" data-category="editing" data-video="./红色青年说2（地图包装版）.mp4" data-title="红色青年说2（地图包装版）" data-desc="Editing / 16:9">
+                    <img src="红色青年说2（地图包装版）_01-24s73.jpg" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">红色青年说2（地图包装版）</div><div class="work-category">Editing</div>
+                    </div>
+                </div>
+
+                <div class="work-card" data-category="editing" data-video="./edit-work-2.mp4" data-title="剪辑作品 02" data-desc="Editing / 16:9">
+                    <img src="https://images.unsplash.com/photo-1536240478700-b869070f9279?q=80&w=1000&auto=format&fit=crop" alt="Cover">
+                    <div class="work-info">
+                        <div class="work-title">剪辑作品 02</div><div class="work-category">Editing</div>
+                    </div>
+                </div>
+
+
+            </section>
+
+            <!-- 巨型页脚联系方式区 -->
+            <footer id="contact">
+                <div class="footer-title">LET'S<br>COLLABORATE.</div>
+                
+                <div class="footer-grid">
+                    <div class="footer-item">
+                        <div class="footer-label">Director / Motion Designer</div>
+                        <div class="footer-value name">任弘扬</div>
+                    </div>
+                    <div class="footer-item">
+                        <div class="footer-label">Email</div>
+                        <div class="footer-value">
+                            <a href="mailto:3125316417@qq.com" data-cursor="hover">3125316417@qq.com</a>
+                        </div>
+                    </div>
+                    <div class="footer-item">
+                        <div class="footer-label">Phone</div>
+                        <div class="footer-value">
+                            <a href="tel:19819059176" data-cursor="hover">+86 198 1905 9176</a>
+                        </div>
+                    </div>
+                </div>
+            </footer>
+
+        </div>
+    </main>
+
+    <!-- 沉浸式原生播放器 -->
+    <div class="video-modal">
+        <div class="modal-bg"></div>
+        <button class="close-btn">CLOSE</button>
+        
+        <div class="modal-content">
+            <video id="main-player" controls playsinline preload="none"></video>
+            
+            <div class="modal-meta">
+                <div class="modal-title" id="player-title">Project Title</div>
+                <div class="modal-desc" id="player-desc">Category / Year</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 核心动效库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://unpkg.com/@studio-freight/lenis@1.0.39/dist/lenis.min.js"></script>
+
+    <script>
+        // 1. 丝滑滚动
+        const lenis = new Lenis({ duration: 1.2, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
+        function raf(time) { lenis.raf(time); requestAnimationFrame(raf); }
+        requestAnimationFrame(raf);
+
+        // 2. 自定义高级交互光标
+        const cursor = document.querySelector('.cursor');
+        document.addEventListener('mousemove', (e) => {
+            gsap.to(cursor, { x: e.clientX, y: e.clientY, duration: 0.1, ease: "power2.out" });
+        });
+
+        document.querySelectorAll('.work-card').forEach(card => {
+            card.addEventListener('mouseenter', () => cursor.classList.add('hover-play'));
+            card.addEventListener('mouseleave', () => cursor.classList.remove('hover-play'));
+        });
+        document.querySelectorAll('[data-cursor="hover"]').forEach(el => {
+            el.addEventListener('mouseenter', () => gsap.to(cursor, {scale: 3, backgroundColor: 'rgba(255,255,255,0.1)'}));
+            el.addEventListener('mouseleave', () => gsap.to(cursor, {scale: 1, backgroundColor: '#ffffff'}));
+        });
+        
+        const closeBtn = document.querySelector('.close-btn');
+        closeBtn.addEventListener('mouseenter', () => cursor.classList.add('hover-close'));
+        closeBtn.addEventListener('mouseleave', () => cursor.classList.remove('hover-close'));
+
+        // 进场文字动效
+        window.addEventListener('load', () => {
+            gsap.from(".hero-title", {y: 30, opacity: 0, duration: 1.5, ease: "power4.out", delay: 0.2});
+            gsap.from(".filter-btn", {y: 20, opacity: 0, duration: 1, stagger: 0.1, ease: "power3.out", delay: 0.5});
+        });
+
+        // 3. 本地视频播放逻辑
+        const modal = document.querySelector('.video-modal');
+        const modalBg = document.querySelector('.modal-bg');
+        const modalContent = document.querySelector('.modal-content');
+        const player = document.getElementById('main-player');
+        const playerTitle = document.getElementById('player-title');
+        const playerDesc = document.getElementById('player-desc');
+
+        document.querySelectorAll('.work-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const videoUrl = card.getAttribute('data-video');
+                playerTitle.innerText = card.getAttribute('data-title');
+                playerDesc.innerText = card.getAttribute('data-desc');
+                
+                player.src = videoUrl; // 加载本地视频
+
+                lenis.stop(); 
+                document.body.classList.add('modal-open');
+                modal.style.pointerEvents = "auto";
+
+                const tl = gsap.timeline();
+                tl.to(modalBg, { opacity: 1, duration: 0.6, ease: "power2.out" })
+                  .to(modalContent, { opacity: 1, scale: 1, duration: 0.7, ease: "expo.out" }, "-=0.4")
+                  .to(closeBtn, { opacity: 1, y: 0, duration: 0.4 }, "-=0.5")
+                  .add(() => { player.play(); });
+            });
+        });
+
+        const closeModal = () => {
+            player.pause(); 
+            const tl = gsap.timeline({
+                onComplete: () => {
+                    modal.style.pointerEvents = "none";
+                    player.src = ""; 
+                    lenis.start(); 
+                    document.body.classList.remove('modal-open');
+                }
+            });
+            tl.to(closeBtn, { opacity: 0, duration: 0.2 })
+              .to(modalContent, { opacity: 0, scale: 0.96, duration: 0.5, ease: "power3.inOut" })
+              .to(modalBg, { opacity: 0, duration: 0.5 }, "-=0.3");
+        }
+
+        closeBtn.addEventListener('click', closeModal);
+        modalBg.addEventListener('click', closeModal);
+        document.addEventListener('keydown', (e) => {
+            if(e.key === "Escape" && document.body.classList.contains('modal-open')) closeModal();
+        });
+
+        // 4. 画廊分类逻辑 (支持动态重排)
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        const workCards = document.querySelectorAll('.work-card');
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const filterValue = btn.getAttribute('data-filter');
+                workCards.forEach(card => {
+                    const category = card.getAttribute('data-category');
+                    if (filterValue === 'all' || filterValue === category) {
+                        card.style.display = 'block';
+                        gsap.to(card, { scale: 1, opacity: 1, duration: 0.5, ease: "power3.out" });
+                    } else {
+                        gsap.to(card, { scale: 0.95, opacity: 0, duration: 0.4, ease: "power3.in", onComplete: () => { card.style.display = 'none'; }});
+                    }
+                });
+                // 延迟刷新计算防止排版错位
+                setTimeout(() => { lenis.resize(); }, 500);
+            });
+        });
+    </script>
+</body>
+</html>
